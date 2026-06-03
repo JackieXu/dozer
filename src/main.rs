@@ -13,7 +13,7 @@ mod validate_sql;
 #[cfg(test)]
 mod test_utils;
 
-use alloy::providers::ProviderBuilder;
+use alloy::{providers::ProviderBuilder, rpc::client::RpcClient, transports::http::Http};
 use axum::{
     body::Body,
     extract::MatchedPath,
@@ -248,7 +248,17 @@ async fn server(args: ServerArgs) -> eyre::Result<()> {
         }
     });
 
-    let eth_client = ProviderBuilder::new().on_http(args.eth_url);
+    // The default reqwest client has no request timeout and no tcp keepalive,
+    // so a connection dropped without FIN/RST hangs a batch call (and with it
+    // the indexer loop) forever.
+    let http = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(90))
+        .tcp_keepalive(Duration::from_secs(30))
+        .build()
+        .wrap_err("building eth http client")?;
+    let eth_client =
+        ProviderBuilder::new().on_client(RpcClient::new(Http::with_client(http, args.eth_url), false));
     {
         let pgtx = w_pg
             .transaction()

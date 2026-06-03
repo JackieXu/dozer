@@ -11,6 +11,7 @@ alloy = { version = "0.1", features = [
     "rpc-client",
     "rpc-types-eth",
     "serde",
+    "transport-http",
 ] }
 async-stream = "0.3.5"
 async-trait = "0.1"
